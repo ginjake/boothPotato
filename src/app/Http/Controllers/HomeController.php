@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Gift;
 use App\Constants\SortConstants;
-use Carbon\Carbon;
 use App\Http\Services\BoothContentCacheService;
 
 class HomeController extends Controller
@@ -26,9 +25,10 @@ class HomeController extends Controller
      *
      * @return \Illuminate\Contracts\Support\Renderable
      */
-    public function index(Request $request)
+    public function index(Request $request, BoothContentCacheService $cache)
     {
-        $twitterId = $request->get('id');
+        $twitterId = $request->query('id');
+        abort_if($twitterId !== null && (!is_string($twitterId) || !preg_match('/^[0-9]{1,20}$/D', $twitterId)), 404);
         if ($twitterId == 1) {
             $twitterId = config('value.ginjakeTwitterId');
         }
@@ -40,18 +40,13 @@ class HomeController extends Controller
             }
         }
 
-        $user = User::where('twitterId', $twitterId)->first();
-        if (isset($user->gifts)) {
-            foreach ($user->gifts as $gift) {
-                $boothContentCacheService = new BoothContentCacheService();
-                $user->giftCache = $boothContentCacheService->updateAndGetCache($gift);
-            }
+        $user = User::where('twitterId', $twitterId)->firstOrFail();
+        $gifts = Gift::with('giftCache.category')->where('userId', $user->id)->get();
+        foreach ($gifts as $gift) {
+            $cache->updateAndGetCache($gift);
         }
 
-
-        $gifts = Gift::with('giftCache')->where('userId', $user->id)->get();
-
-        $sortType = $request->get('sort') ?? 0;
+        $sortType = $request->integer('sort') ?? 0;
         if (isset($sortType)) {
             switch ($sortType) {
                 case SortConstants::PRIORITY:

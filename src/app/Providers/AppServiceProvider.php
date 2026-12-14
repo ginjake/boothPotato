@@ -31,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
             if (empty(Auth::user())) {
                 return;
             }
-            $sort = $request->get('sort');
+            $sort = $request->has('sort') ? $request->integer('sort') : null;
 
             $url = url()->current();
             $url = $url.'?id='.Auth::user()->twitterId;

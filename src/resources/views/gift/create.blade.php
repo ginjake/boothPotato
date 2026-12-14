@@ -5,16 +5,17 @@
     <div class="row justify-content-center">
         <div class="col-md-8">
             @include('components.validation')
-            {{ Form::open(['url' => route('gift.store')]) }}
-            <div class="card">
-                <div class="card-header">{{ __('欲しいモノ登録') }}</div>
+            <form method="POST" action="{{ route('gift.store') }}">
+                @csrf
+                <div class="card">
+                    <div class="card-header">{{ __('欲しいモノ登録') }}</div>
 
-                <div class="card-body">
-                    @include('gift.components.form')
-                    {{ Form::submit('登録',['class' => 'btn btn-primary mt-2 form-control']) }}
+                    <div class="card-body">
+                        @include('gift.components.form')
+                        <button type="submit" class="btn btn-primary mt-2 form-control">登録</button>
+                    </div>
                 </div>
-            </div>
-            {{ Form::close() }}
+            </form>
         </div>
     </div>
 </div>

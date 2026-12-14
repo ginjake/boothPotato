@@ -1,54 +1,39 @@
-version: '3'
-
 services:
   app:
     build: ./docker-image/php
+    environment:
+      APP_DEBUG: "false"
     volumes:
-    - ./src/:/var/www/html/booth
+      - ./src:/var/www/html/booth
     depends_on:
-    - mysql
+      mysql:
+        condition: service_healthy
     ports:
-      - "80:80"
-      - "443:443"
-      - "5173:5173"
-    networks:
-      - default
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:5173:5173"
 
   mysql:
-    build: ./docker-image/mysql
-    platform: linux/x86_64
+    image: mysql:8.4
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: potato
-      MYSQL_USER: user
-      MYSQL_PASSWORD: password
-    ports:
-      - 3306:3306
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: ${DB_DATABASE:-potato}
+      MYSQL_USER: ${DB_USERNAME:-user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in src/.env and use --env-file src/.env}
     volumes:
-      - mysql-data:/var/lib/mysql:cached
-      - ./docker-image/mysql/conf.d:/etc/mysql/conf.d
-      - ./log/mysql:/var/log/mysql
-      - ./docker-image/mysql/init:/docker-entrypoint-initdb.d
+      - mysql84-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   phpmyadmin:
-    image: phpmyadmin/phpmyadmin
+    image: phpmyadmin:5-apache
+    profiles: ["admin"]
     environment:
-      - PMA_ARBITRARY=1
-      - PMA_HOST=mysql
-      - PMA_USER=root
-      - PMA_PASSWORD=root
-    links:
-      - mysql
+      PMA_HOST: mysql
     ports:
-      - 8080:80
-    volumes:
-      - /sessions
+      - "127.0.0.1:8081:80"
+
 volumes:
-  mysql-data:
-    driver: local
-  redis-data:
-    driver: local
-
-networks:
-  default:
-
+  mysql84-data:
