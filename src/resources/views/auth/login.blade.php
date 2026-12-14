@@ -8,6 +8,7 @@
                 <div class="card-header">{{ __('Login') }}</div>
 
                 <div class="card-body">
+                    @include('components.validation')
 
                     <div class="row mb-0">
                         <div class="col-md-8 offset-md-4">

@@ -4,42 +4,23 @@ namespace App\Http\Services;
 use App\Models\Category;
 use App\Models\Gift;
 use App\Models\GiftCache;
-use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\ConnectionException;
 
 class BoothContentCacheService
 {
-    private $ua;
-    private $option;
-
-    /**
-     * __construct
-     *
-     *
-     * @return void
-     */
-    public function __construct()
-    {
-        $this->ua = "User-Agent: Twitterbot/1.0";
-        $this->option = array(
-            'http'=>array(
-                'method'=>"GET",
-                'header'=>"$this->ua"
-            )
-        );
-    }
-    /**
-     * __construct
-     * @param Gift $gift
-     *
-     * @return void
-     */
-
     public function updateAndGetCache(Gift $gift)
     {
         if ($this->checkCache($gift->giftCache)) {
-            $saveData = $this->reloadCache($gift->url);
+            $itemUrl = $gift->boothItemUrl();
+            if (!$itemUrl || !Cache::add('booth:refresh:'.sha1($gift->url), true, 60)) {
+                return $gift->giftCache;
+            }
+
+            $saveData = $this->reloadCache($gift->url, $itemUrl);
             if (isset($saveData)) {
-                $gift->giftCache = GiftCache::create($saveData);
+                $gift->setRelation('giftCache', GiftCache::updateOrCreate(['url' => $gift->url], $saveData));
             }
         }
         return $gift->giftCache;
@@ -54,40 +35,23 @@ class BoothContentCacheService
      */
     public function checkCache(?GiftCache $giftCache) :bool
     {
-        $cacheBaseTime = new Carbon('-3 days');
-
-        //キャッシュがない
-        if (empty($giftCache)) {
-            return true;
-        } else {
-            //キャッシュが古い
-            if ($giftCache->updated_at < $cacheBaseTime) {
-                return true;
-            }
-            if (empty($giftCache->price)) {
-                return true;
-            }
-        }
-
-        return false;
+        return !$giftCache || $giftCache->updated_at->lt(now()->subDays(3));
     }
 
-    /**
-     * キャッシュを最新に更新
-     *
-     * @param  string  $url
-     *
-     * @return array
-     */
-    private function reloadCache(string $url) :?array
+    private function reloadCache(string $url, string $combinedUrl): ?array
     {
-        preg_match('/items\/(.*)/', $url, $item);
-        $combinedUrl = "https://booth.pm/ja/items/".$item[1];
+        try {
+            $response = Http::withoutRedirecting()->connectTimeout(2)->timeout(5)->get($combinedUrl.'.json');
+        } catch (ConnectionException) {
+            return null;
+        }
 
-        GiftCache::where('url', $url)->delete();
-
-        if ($html = @file_get_contents($combinedUrl.'.json')) {
-            $content = json_decode($html);
+        if ($response->ok()) {
+            $content = $response->object();
+            if (!isset($content->category->id, $content->category->name, $content->category->url,
+                $content->name, $content->images[0]->original)) {
+                return null;
+            }
 
             try {
                 Category::firstOrCreate(
@@ -107,11 +71,11 @@ class BoothContentCacheService
             return [
                 'categoryId' => $content->category->id,
                 'url' => $url,
-                'boothUrl' => $content->url,
+                'boothUrl' => $combinedUrl,
                 'title' => $content->name,
-                'price' => $content->variations[0]->price,
+                'price' => $content->variations[0]->price ?? null,
                 'image' => $content->images[0]->original,
-                'description' => $content->description,
+                'description' => $content->description ?? '',
             ];
         } else {
             return null;

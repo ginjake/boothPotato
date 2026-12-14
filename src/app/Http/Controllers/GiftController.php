@@ -34,28 +34,15 @@ class GiftController extends Controller
         return view('gift.edit', ['gift' => $gift]);
     }
 
-    public function update(GiftUpdateRequest $request)
+    public function update(GiftUpdateRequest $request, Gift $gift)
     {
-        $param = $request->input();
-        $gift = Gift::find($param["id"]);
-        if (empty($gift)) {
-            abort(404);
-        }
-
-        if (! Gate::allows('update-gift', $gift)) {
-            abort(403);
-        }
-
-        $gift->url = $param["url"];
-        $gift->memo = $param["memo"];
-        $gift->priority = $param["priority"];
-        $gift->save();
+        $gift->update($request->validated());
         return redirect()->route('home');
     }
 
     public function store(GiftStoreRequest $request)
     {
-        $value = $request->input();
+        $value = $request->validated();
         $value['userId'] = Auth::user()->id;
         Gift::create($value);
         return redirect()->route('home');

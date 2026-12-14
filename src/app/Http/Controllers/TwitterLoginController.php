@@ -14,12 +14,18 @@ class TwitterLoginController extends Controller
         return Socialite::driver('twitter')->redirect();
     }
 
-    public function handleProviderCallback()
+    public function handleProviderCallback(Request $request)
     {
         try {
-            $twitterUser = Socialite::with('twitter')->user();
-        } catch (Exception $e) {
-            return redirect('login/twitter');
+            $twitterUser = Socialite::driver('twitter')->user();
+        } catch (\Exception $e) {
+            return redirect()->route('login')->withErrors(['twitter' => 'ログインに失敗しました。再度お試しください。']);
+        } finally {
+            $request->session()->forget('oauth.temp');
+        }
+
+        if (!preg_match('/^[0-9]{1,20}$/D', (string) $twitterUser->getId())) {
+            return redirect()->route('login')->withErrors(['twitter' => 'ユーザー情報を取得できませんでした。']);
         }
 
         $user = User::updateOrCreate(
@@ -32,6 +38,7 @@ class TwitterLoginController extends Controller
         );
 
         Auth::login($user);
+        $request->session()->regenerateToken();
         return redirect()->to('/home');
     }
 }

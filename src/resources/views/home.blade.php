@@ -19,39 +19,16 @@
                 -->
                 @endif
 
-                @auth
-                <div class="card col-md-3  col-sd-6 mb-2">
-                    <a href="https://adventar.org/calendars/8649" target="_blank" class="text-decoration-none text-reset">
-                        <div class="card-body">
-                            <div>
-                                <div>
-                                    <div class="position-relative">
-                                        <img class="card-image" src="{{ asset(('images/poster/アドカレ.png'))}}" width="100%">
-                                        <span class="text-white px-2 bg-warning position-absolute bottom-0 end-0">アドカレ</span>
-                                    </div>
-                                    <div class="">
-                                        <div class="mt-1 position-absolute top-0">
-                                            <span class="text-white  mt-2 px-2 bg-info">広告</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                </div>
-                @endauth
-
                 @foreach($gifts as $gift)
-                    @empty($gift->giftCache)
-                        @continue
-                    @endempty
+                    @php($itemUrl = $gift->boothItemUrl())
+                    @continue(!$gift->giftCache || !$itemUrl)
                     <div class="card col-md-3  col-sd-6 mb-2">
-                        <a href="{{ $gift->giftCache->boothUrl}}" target="_blank" class="text-decoration-none text-reset">
+                        <a href="{{ $itemUrl }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none text-reset">
                             <div class="card-body">
                                 <div>
                                     <div>
                                         <div class="position-relative">
-                                            <img class="card-image" src="{{ $gift->giftCache->image}}" width="100%">
+                                            <img class="card-image" referrerpolicy="no-referrer" src="{{ $gift->giftCache->image }}" width="100%">
                                             <span class="text-white px-2 bg-warning position-absolute bottom-0 end-0">￥{{ $gift->giftCache->price }}</span>
                                         </div>
                                         <div class="">
